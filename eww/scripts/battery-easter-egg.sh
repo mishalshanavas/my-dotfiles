@@ -33,7 +33,8 @@ percentage=$(printf '%s\n' "$current" | grep -oE '[0-9]+%' | tail -n 1 | tr -d '
 [[ "$percentage" =~ ^[0-9]+$ ]] || exit 0
 
 prefix=$(printf '%s\n' "$current" | sed -E 's/[0-9]+%.*$//')
-updated_value="${prefix}$((percentage + 5))%"
+preview=$((percentage + 5)); ((preview <= 100)) || preview=100
+updated_value="${prefix}${preview}% (preview)"
 token="$(date +%s%3N)-$$"
 printf '%s\n' "$token" >"$token_file"
 eww update battery_display_override="$updated_value" >/dev/null 2>&1 || true

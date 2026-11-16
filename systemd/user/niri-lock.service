@@ -1,0 +1,10 @@
+[Unit]
+Description=Screen lock with verified readiness
+PartOf=niri.service
+After=niri.service
+[Service]
+Type=notify
+ExecStart=%h/.config/swaylock/lock-supervisor.py
+TimeoutStartSec=6s
+TimeoutStopSec=3s
+NoNewPrivileges=false

@@ -9,19 +9,21 @@ APPS      Alt+Space                 Application launcher
 APPS      Alt+T                     New terminal
 APPS      Alt+Enter                 New terminal
 APPS      Alt+Super+T               New floating terminal
-APPS      Alt+Shift+Enter           Toggle floating terminal
-APPS      Alt+E                     File manager
+APPS      Alt+Shift+Enter           Show/hide floating terminal
+APPS      Super+E                     File manager
 APPS      Super+V                   Clipboard history
-SYSTEM    Alt+L                     Lock screen
-SYSTEM    Alt+B                     Next wallpaper
-SYSTEM    Alt+S                     Toggle screen reader
+SYSTEM    Super+Alt+L                     Lock screen
+SYSTEM    Super+B                     Next wallpaper
 SYSTEM    Alt+Q                     Close focused window
 SYSTEM    Super+Shift+Q             Force-kill focused window
 SYSTEM    Volume / mic / brightness keys  Adjust hardware
 WINDOW    Super+Space               Toggle tiled/floating
 WINDOW    Super+`                   Switch tiled/floating focus
 WINDOW    Super+Arrow / H J K L     Focus window
-WINDOW    Super+Ctrl+Arrow / H J K L  Move tile or nudge float
+WINDOW    Super+Ctrl+Left           Move column / nudge left
+WINDOW    Super+Ctrl+Right          Move column / nudge right
+WORKSPACE Super+Ctrl+Up             Move window to previous workspace
+WORKSPACE Super+Ctrl+Down           Move window to next workspace
 WINDOW    Super+Home / End          Focus first/last column
 WINDOW    Super+Ctrl+Home / End     Move column to first/last
 WINDOW    Super+- / Super+=         Decrease/increase width
@@ -58,7 +60,9 @@ WINDOW    Super+horizontal wheel    Focus left/right
 WINDOW    Super+Ctrl+horizontal wheel  Move column left/right
 WINDOW    Super+Shift+vertical wheel  Focus left/right
 WINDOW    Super+Ctrl+Shift+vertical wheel  Move column left/right
-MONITOR   Super+Shift+Arrow / H J K L  Focus monitor
+WINDOW    Super+Shift+Arrow        Resize window
+MONITOR   Super+Alt+Arrow          Focus monitor
+MONITOR   Super+Shift+H/J/K/L      Focus monitor
 MONITOR   Super+Ctrl+Shift+Arrow    Move column to monitor
 MONITOR   Super+Alt+Ctrl+Arrow      Move window to monitor
 CAPTURE   Print                     Area screenshot
@@ -88,7 +92,7 @@ shortcut=$(awk '{ print $2 }' <<<"$selection")
 # Rows which summarize several directional or numbered bindings need a small
 # follow-up picker because there is no single honest action for "Arrow" or 1..9.
 case "$shortcut" in
-    Super+Arrow|Super+Ctrl+Arrow|Super+Shift+Arrow|Super+Ctrl+Shift+Arrow)
+    Super+Arrow|Super+Ctrl+Arrow|Super+Shift+Arrow|Super+Alt+Arrow|Super+Ctrl+Shift+Arrow)
         direction=$(printf '%s\n' Left Down Up Right | fuzzel --dmenu --only-match \
             --prompt='Direction > ' --lines=4 --width=24) || exit 0
         shortcut=${shortcut/Arrow/$direction}
@@ -124,23 +128,22 @@ action() { niri msg action "$@"; }
 
 case "$shortcut" in
     Alt+Space) python3 "$cfg/niri/scripts/niri_app_menu.py" ;;
-    Alt+T) ghostty +new-window >/dev/null 2>&1 || exec ghostty ;;
+    Alt+T) ghostty --gtk-single-instance=false ;;
     Alt+Super+T) ghostty --class=com.mishal.FloatingTerminal --gtk-single-instance=false ;;
-    Alt+Enter) ghostty +new-window >/dev/null 2>&1 || exec ghostty ;;
-    Alt+Shift+Enter) python3 "$cfg/niri/scripts/niri_spawnjump.py" 'ghostty --class=com.mishal.FloatingTerminal -e tmux new-session -A -s floating-terminal' com.mishal.FloatingTerminal --toggle-close ;;
-    Alt+E) python3 "$cfg/niri/scripts/niri_spawnjump.py" nautilus ;;
+    Alt+Enter) ghostty --gtk-single-instance=false ;;
+    Alt+Shift+Enter) python3 "$cfg/niri/scripts/niri_spawnjump.py" 'ghostty --class=com.mishal.FloatingTerminal --gtk-single-instance=false' com.mishal.FloatingTerminal --scratch terminal-scratchpad ;;
+    Super+E) python3 "$cfg/niri/scripts/niri_spawnjump.py" nautilus ;;
     Super+V) selected=$(cliphist list | fuzzel --dmenu); [[ -z $selected ]] || printf '%s\n' "$selected" | cliphist decode | wl-copy ;;
-    Alt+L) "$cfg/swaylock/lock.sh" ;;
-    Alt+B) "$cfg/niri/scripts/swaybg_helper.sh" --cycle -d ;;
-    Alt+S) if systemctl --user is-active --quiet niri-orca.service; then systemctl --user stop niri-orca.service; else systemctl --user start niri-orca.service; fi ;;
+    Super+Alt+L) "$cfg/swaylock/lock.sh" ;;
+    Super+B) "$cfg/niri/scripts/swaybg_helper.sh" --cycle -d ;;
     Alt+Q) action close-window ;;
     Super+Shift+Q) "$cfg/niri/scripts/niri_force_kill_focused.sh" ;;
-    XF86AudioRaiseVolume) swayosd-client --output-volume raise --max-volume 100 ;;
-    XF86AudioLowerVolume) swayosd-client --output-volume lower --max-volume 100 ;;
-    XF86AudioMute) swayosd-client --output-volume mute-toggle --max-volume 100 ;;
-    XF86AudioMicMute) swayosd-client --input-volume mute-toggle ;;
-    XF86MonBrightnessUp) swayosd-client --brightness raise ;;
-    XF86MonBrightnessDown) swayosd-client --brightness lower ;;
+    XF86AudioRaiseVolume) wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+ ;;
+    XF86AudioLowerVolume) wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%- ;;
+    XF86AudioMute) wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle ;;
+    XF86AudioMicMute) wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle ;;
+    XF86MonBrightnessUp) "$cfg/eww/scripts/brightness-adjust.sh" up 5 ;;
+    XF86MonBrightnessDown) "$cfg/eww/scripts/brightness-adjust.sh" down 5 ;;
     Super+Space) action toggle-window-floating ;;
     'Super+`') action switch-focus-between-floating-and-tiling ;;
     Super+Left) action focus-column-left ;;
@@ -148,8 +151,8 @@ case "$shortcut" in
     Super+Up) action focus-window-up ;;
     Super+Right) action focus-column-right ;;
     Super+Ctrl+Left) "$cfg/niri/scripts/niri_move_focused.sh" left ;;
-    Super+Ctrl+Down) "$cfg/niri/scripts/niri_move_focused.sh" down ;;
-    Super+Ctrl+Up) "$cfg/niri/scripts/niri_move_focused.sh" up ;;
+    Super+Ctrl+Down) action move-window-to-workspace-down ;;
+    Super+Ctrl+Up) action move-window-to-workspace-up ;;
     Super+Ctrl+Right) "$cfg/niri/scripts/niri_move_focused.sh" right ;;
     Super+Home) action focus-column-first ;;
     Super+Ctrl+Home) action move-column-to-first ;;
@@ -179,10 +182,14 @@ case "$shortcut" in
     Super+[1-9]) action focus-workspace "${shortcut#Super+}" ;;
     Super+Ctrl+[1-9]) action move-column-to-workspace "${shortcut#Super+Ctrl+}" ;;
     Super+Alt+[1-9]) action move-window-to-workspace "${shortcut#Super+Alt+}" ;;
-    Super+Shift+Left) action focus-monitor-left ;;
-    Super+Shift+Down) action focus-monitor-down ;;
-    Super+Shift+Up) action focus-monitor-up ;;
-    Super+Shift+Right) action focus-monitor-right ;;
+    Super+Shift+Left) action set-window-width "-5%" ;;
+    Super+Shift+Right) action set-window-width "+5%" ;;
+    Super+Shift+Up) action set-window-height "-5%" ;;
+    Super+Shift+Down) action set-window-height "+5%" ;;
+    Super+Alt+Left) action focus-monitor-left ;;
+    Super+Alt+Down) action focus-monitor-down ;;
+    Super+Alt+Up) action focus-monitor-up ;;
+    Super+Alt+Right) action focus-monitor-right ;;
     Super+Ctrl+Shift+Left) action move-column-to-monitor-left ;;
     Super+Ctrl+Shift+Down) action move-column-to-monitor-down ;;
     Super+Ctrl+Shift+Up) action move-column-to-monitor-up ;;

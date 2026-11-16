@@ -1,6 +1,5 @@
 daemonize
 show-failed-attempts
-ignore-empty-password
 indicator-caps-lock
 
 indicator-idle-visible

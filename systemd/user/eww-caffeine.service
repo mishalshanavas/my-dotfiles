@@ -1,7 +1,13 @@
 [Unit]
-Description=Eww caffeine idle and sleep inhibitor
-
+Description=Caffeine prevents automatic idle locking and sleep
+OnFailure=power-policy-failure@caffeine.service
+PartOf=niri.service
+After=niri.service niri-lid.service
+Requires=niri-lid.service
 [Service]
-Type=exec
-ExecStart=/usr/bin/systemd-inhibit --what=idle:sleep:handle-lid-switch --who=Eww-caffeine --why=Caffeine-enabled --mode=block /usr/bin/sleep infinity
+Type=notify
+NotifyAccess=all
+ExecStart=%h/.config/eww/scripts/inhibit-ready.py --what=idle --who=Eww-caffeine --why=Caffeine-enabled --mode=block %h/.config/eww/scripts/caffeine-holder.sh
+ExecStopPost=%h/.config/eww/scripts/caffeine-stop.sh
+TimeoutStartSec=5s
 NoNewPrivileges=true

@@ -4,31 +4,15 @@
 ;; ─── Clock ──────────────────────────────────────────────────
 
 (defvar clock_show_date false)
+(defvar brightness_hover false)
+(defvar volume_hover false)
+(defvar bluetooth_hover false)
+(defvar caffeine_hover false)
 (defvar battery_display_override "")
 
 ;; ─── Workspaces (niri) ──────────────────────────────────────
 
-(defvar workspace_1 "○")
-(defvar workspace_2 "○")
-(defvar workspace_3 "○")
-(defvar workspace_4 "○")
-(defvar workspace_5 "○")
-(defvar workspace_6 "○")
-(defvar workspace_7 "○")
-(defvar workspace_8 "○")
-(defvar workspace_9 "○")
-(defvar workspace_visible_1 "false")
-(defvar workspace_visible_2 "false")
-(defvar workspace_visible_3 "false")
-(defvar workspace_visible_4 "false")
-(defvar workspace_visible_5 "false")
-(defvar workspace_visible_6 "false")
-(defvar workspace_visible_7 "false")
-(defvar workspace_visible_8 "false")
-(defvar workspace_visible_9 "false")
-
-(deflisten workspace_sync :initial ""
-  `$HOME/.config/eww/scripts/workspaces.sh`)
+(deflisten workspaces :initial "[]" `$HOME/.config/eww/scripts/workspaces.sh`)
 
 ;; ─── Network ────────────────────────────────────────────────
 
@@ -50,12 +34,6 @@
 (deflisten battery :initial ""
   `$HOME/.config/eww/scripts/battery.sh`)
 
-;; Alternates true/false every second; used to blink the battery
-;; label when the charge is critical.
-(defpoll battery_blink :interval "1s"
-  :run-while {matches(battery, " ([0-9]|10)%$")}
-  `$HOME/.config/eww/scripts/battery-blink.sh`)
-
 ;; ─── Music (MPRIS) ──────────────────────────────────────────
 
 (deflisten music :initial ""
@@ -63,12 +41,8 @@
 
 ;; ─── Caffeine ───────────────────────────────────────────────
 
-(deflisten caffeine :initial ""
-  `$HOME/.config/eww/scripts/caffeine-watch.sh`)
-
-(defpoll caffeine_elapsed :interval "1s"
-  :run-while {caffeine == "true"}
-  `$HOME/.config/eww/scripts/caffeine-elapsed.sh`)
+(deflisten caffeine_info :initial `{ "active": false, "elapsed": "" }`
+  `$HOME/.config/eww/scripts/caffeine-watch.py`)
 
 ;; ─── Power key ───────────────────────────────────────────────
 
@@ -83,84 +57,104 @@
 ;; ─── Widgets ────────────────────────────────────────────────
 
 (defwidget workspaces-widget []
-  (box :class "workspaces" :spacing 0
-    (label :text workspace_sync :visible false)
-    (button :onclick "niri msg action focus-workspace 1" :tooltip "Workspace 1" :visible {workspace_visible_1 == "true" ? "true" : "false"} (label :text workspace_1))
-    (button :onclick "niri msg action focus-workspace 2" :tooltip "Workspace 2" :visible {workspace_visible_2 == "true" ? "true" : "false"} (label :text workspace_2))
-    (button :onclick "niri msg action focus-workspace 3" :tooltip "Workspace 3" :visible {workspace_visible_3 == "true" ? "true" : "false"} (label :text workspace_3))
-    (button :onclick "niri msg action focus-workspace 4" :tooltip "Workspace 4" :visible {workspace_visible_4 == "true" ? "true" : "false"} (label :text workspace_4))
-    (button :onclick "niri msg action focus-workspace 5" :tooltip "Workspace 5" :visible {workspace_visible_5 == "true" ? "true" : "false"} (label :text workspace_5))
-    (button :onclick "niri msg action focus-workspace 6" :tooltip "Workspace 6" :visible {workspace_visible_6 == "true" ? "true" : "false"} (label :text workspace_6))
-    (button :onclick "niri msg action focus-workspace 7" :tooltip "Workspace 7" :visible {workspace_visible_7 == "true" ? "true" : "false"} (label :text workspace_7))
-    (button :onclick "niri msg action focus-workspace 8" :tooltip "Workspace 8" :visible {workspace_visible_8 == "true" ? "true" : "false"} (label :text workspace_8))
-    (button :onclick "niri msg action focus-workspace 9" :tooltip "Workspace 9" :visible {workspace_visible_9 == "true" ? "true" : "false"} (label :text workspace_9))))
+  (box :class "workspaces" :space-evenly false
+    (for ws in workspaces
+      (button :onclick "niri msg action focus-workspace ${ws.idx}"
+              :tooltip "Workspace ${ws.idx}"
+        (label :text {ws.is_focused ? "●" : "○"})))))
 
 (defwidget clock-widget []
   (tooltip
-    (calendar :class "calendar-tooltip")
+    (box :orientation "v" (label :text {formattime(EWW_TIME, "%I:%M:%S %p")}) (calendar :class "calendar-tooltip"))
     (button :class "clock"
             :onclick {clock_show_date ? "eww update clock_show_date=false" : "eww update clock_show_date=true"}
-      (label :text {clock_show_date ? formattime(EWW_TIME, "%a %d %b") : formattime(EWW_TIME, "%I:%M:%S %p")}))))
+      (label :text {clock_show_date ? formattime(EWW_TIME, "%a %d %b") : formattime(EWW_TIME, "%I:%M %p")}))))
 
 (defwidget music-widget []
   (button :onclick "bash $HOME/.config/eww/scripts/music-toggle.sh"
           :class "music"
-          :tooltip "Play / pause"
-          :visible {music != "" ? "true" : "false"}
-    (label :text music)))
+          :tooltip "Now Playing"
+          :width 24
+    (box :space-evenly false :spacing 0
+      (label :text {matches(music, "^Ⅱ") ? "Ⅱ" : "▶"})
+      (revealer :reveal {matches(music, "^Ⅱ")}
+                :transition "slideright"
+                :duration "250ms"
+        (label :text {replace(music, "^[Ⅱ▶] *", "")}
+               :limit-width 22))))
+)
 
 (defwidget caffeine-widget []
-    (button :onclick "$HOME/.config/eww/scripts/caffeine-toggle.sh"
-      :class {caffeine == "true" ? "caffeine caffeine-active" : "caffeine"}
-          :tooltip {caffeine == "true" ? "Caffeine: On" : "Caffeine: Off"}
-      (label :text {caffeine == "true" ? "󰅶  ${caffeine_elapsed}" : "󰒲"})))
+    (eventbox :onhover "eww update caffeine_hover=true" :onhoverlost "eww update caffeine_hover=false"
+  (button :onclick "$HOME/.config/eww/scripts/caffeine-toggle.sh"
+      :class {caffeine_info.active ? "caffeine caffeine-active" : "caffeine"}
+          :tooltip "Stay Awake"
+      (box :space-evenly false :spacing 0
+      (label :text "󰅶")
+      (revealer :reveal caffeine_hover :transition "slideright" :duration "250ms"
+        (label :text {caffeine_info.active ? caffeine_info.elapsed : "Off"} :limit-width 16))))))
 
 (defwidget network-widget []
   (button :onclick "$HOME/.config/eww/scripts/networkmanager-menu.sh &"
           :onrightclick "$HOME/.config/eww/scripts/networkmanager-menu.sh --tui &"
       :class {matches(network, "(Off|Down|N/A)$") ? "network network-disconnected" : "network"}
-          :tooltip "Left: NetworkManager menu / Right: nmtui"
-    (label :text network)))
+          :tooltip network
+    (label :text network :limit-width 20)))
 
 (defwidget bluetooth-widget []
+  (eventbox :onhover "eww update bluetooth_hover=true" :onhoverlost "eww update bluetooth_hover=false"
   (button :onclick "$HOME/.config/eww/scripts/bluetooth-click.sh"
+          
           :class "bluetooth"
-          :tooltip bluetooth
-          :visible {bluetooth != "" ? "true" : "false"}
-    (label :text bluetooth)))
+          :tooltip "Bluetooth"
+          :width 24
+    (box :space-evenly false :spacing 0
+      (label :text "󰂯")
+      (revealer :reveal {bluetooth_hover && bluetooth != "" && !matches(bluetooth, " (Ready|Off)$")} :transition "slideright" :duration "250ms"
+        (label :text {replace(bluetooth, "^.[ ]*", "")} :limit-width 16))))))
 
 (defwidget volume-widget []
-  (button :onclick "pactl set-sink-volume @DEFAULT_SINK@ +5%"
-          :onrightclick "pactl set-sink-volume @DEFAULT_SINK@ -5%"
-          :onmiddleclick "pactl set-sink-mute @DEFAULT_SINK@ toggle"
+  (eventbox :onhover "eww update volume_hover=true" :onhoverlost "eww update volume_hover=false" :onscroll "$HOME/.config/eww/scripts/volume-adjust.sh {}"
+  (button :onclick "$HOME/.config/eww/scripts/volume-adjust.sh up"
+          :onrightclick "$HOME/.config/eww/scripts/volume-adjust.sh down"
+
+           :onmiddleclick "pactl set-sink-mute @DEFAULT_SINK@ toggle"
     :class {matches(volume, "Muted$") ? "volume volume-muted" : "volume"}
-    :tooltip "Left: volume up / Right: volume down / Middle: mute"
-    (label :markup volume)))
+    :tooltip {matches(volume, "Muted$") ? "Muted" : "Volume"}
+    (box :space-evenly false :spacing 0
+      (label :markup {replace(volume, "</span>.*$", "</span>")})
+      (revealer :reveal volume_hover :transition "slideright" :duration "250ms"
+        (label :text {replace(volume, "^.*</span> *", "")}))))))
 
 (defwidget brightness-widget []
+  (eventbox :onscroll "$HOME/.config/eww/scripts/brightness-adjust.sh {}" :onhover "eww update brightness_hover=true" :onhoverlost "eww update brightness_hover=false"
   (button :onclick "$HOME/.config/eww/scripts/brightness-adjust.sh up"
+
           :onrightclick "$HOME/.config/eww/scripts/brightness-adjust.sh down"
     :class "brightness"
-    :tooltip "Left: brighter / Right: dimmer"
-    (label :text brightness)))
+    :tooltip "Brightness"
+    (box :space-evenly false :spacing 0
+      (label :text "")
+      (revealer :reveal brightness_hover :transition "slideright" :duration "250ms"
+        (label :text {replace(brightness, "^.[ ]*", "")} :limit-width 16))))))
 
 (defwidget battery-widget []
   (button :onrightclick "$HOME/.config/eww/scripts/battery-easter-egg.sh"
-    :class {matches(battery, "") ? "battery battery-charging" : (matches(battery, " ([0-9]|10)%$") ? (battery_blink == "true" ? "battery battery-critical battery-blink" : "battery battery-critical") : (matches(battery, " ([0-9]|1[0-9]|20)%$") ? "battery battery-low" : "battery"))}
-    :tooltip "Battery charge"
+    :class {matches(battery, "") ? "battery battery-charging" : (matches(battery, " ([0-9]|10)%$") ? "battery battery-critical" : (matches(battery, " ([0-9]|1[0-9]|20)%$") ? "battery battery-low" : "battery"))}
+    :tooltip "Battery"
     (label :text {battery_display_override != "" ? battery_display_override : battery})))
 
 (defwidget power-widget []
   (button :onclick "$HOME/.config/eww/scripts/power.sh &"
     :onrightclick "$HOME/.config/eww/scripts/power-toggle.sh toggle"
     :class {power_key_state == "off" ? "power power-disabled" : "power"}
-    :tooltip "Power menu"
+    :tooltip {power_key_state == "off" ? "Power key disabled" : "Power"}
     (label :text "")))
 
 ;; ─── Bar Window ─────────────────────────────────────────────
 
 (defwindow bar
-  :monitor 0
+  :monitor '["eDP-1", 0]'
   :geometry (geometry
               :x "0%"
               :y "0%"
@@ -181,7 +175,7 @@
     (box :hexpand true :halign "center" :valign "center" :space-evenly false
       (clock-widget))
     ;; RIGHT
-    (box :hexpand true :halign "end" :valign "center" :space-evenly false :spacing 1
+    (box :hexpand true :halign "end" :valign "center" :space-evenly false :spacing 4
       (caffeine-widget)
       (music-widget)
       (network-widget)

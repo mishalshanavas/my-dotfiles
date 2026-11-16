@@ -1,16 +1,6 @@
 #!/usr/bin/env bash
 # Eww deflisten — network status via NetworkManager.
-
-truncate_label() {
-    local text="$1"
-    local max="${2:-18}"
-
-    if [ "${#text}" -gt "$max" ]; then
-        printf '%s…' "${text:0:max-1}"
-    else
-        printf '%s' "$text"
-    fi
-}
+export LC_ALL=C
 
 render() {
     local state iface label eth connecting radio wifi_icon ethernet_icon
@@ -26,16 +16,18 @@ render() {
 
     iface=$(printf '%s\n' "$state" | awk -F: '$2=="wifi" && $3=="connected" {print $1; exit}')
     if [ -n "$iface" ]; then
-        label=$(nmcli -g GENERAL.CONNECTION dev show "$iface" 2>/dev/null | head -n 1)
+        # Read the active access point SSID, not the connection profile name.
+        label=$(nmcli -t --escape no -f IN-USE,SSID dev wifi list ifname "$iface" --rescan no 2>/dev/null | sed -n 's/^\*://p' | head -n 1)
         [ -z "$label" ] || [ "$label" = "--" ] && label="WiFi"
-        label=$(truncate_label "$label" 18)
         printf '%s %s\n' "$wifi_icon" "$label"
         return
     fi
 
     eth=$(printf '%s\n' "$state" | awk -F: '$2=="ethernet" && $3=="connected" {print $1; exit}')
     if [ -n "$eth" ]; then
-        printf '%s Wired\n' "$ethernet_icon"
+        label=$(nmcli --escape no -g GENERAL.CONNECTION dev show "$eth" 2>/dev/null | head -n 1)
+        if [ -z "$label" ] || [ "$label" = "--" ]; then label="Wired"; fi
+        printf '%s %s\n' "$ethernet_icon" "$label"
         return
     fi
 

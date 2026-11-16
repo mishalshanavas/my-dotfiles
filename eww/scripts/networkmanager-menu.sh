@@ -26,4 +26,4 @@ if command -v nmcli >/dev/null 2>&1; then
     nmcli device wifi rescan >/dev/null 2>&1 &
 fi
 
-exec networkmanager_dmenu
+exec "$HOME/.local/bin/networkmanager_dmenu"

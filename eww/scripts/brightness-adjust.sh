@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 # Adjust backlight brightness for the Eww bar. Never goes below 10%.
 
+set -euo pipefail
+exec 9>"${XDG_RUNTIME_DIR:?}/brightness-adjust.lock"
+flock -w 3 9 || exit 1
 direction=${1:-}
 min_pct=10
-step_pct=10
+step_pct=${2:-10}
+[[ "$step_pct" =~ ^[1-9][0-9]?$ ]] || exit 2
 
 if ! command -v brightnessctl >/dev/null 2>&1; then
     notify-send "Brightness" "brightnessctl not found" 2>/dev/null || true
@@ -17,6 +21,7 @@ case "$current:$max" in
     *[!0-9:]*|:|*:|:*) exit 1 ;;
 esac
 
+((max > 0)) || exit 1
 min=$(( (max * min_pct + 99) / 100 ))
 step=$(( (max * step_pct + 99) / 100 ))
 

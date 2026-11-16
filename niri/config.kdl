@@ -41,10 +41,10 @@ recent-windows {
     }
 
     binds {
-        Alt+Tab       { next-window scope="workspace"; }
-        Alt+Shift+Tab { previous-window scope="workspace"; }
-        Alt+grave       { next-window scope="workspace" filter="app-id"; }
-        Alt+Shift+grave { previous-window scope="workspace" filter="app-id"; }
+        Alt+Tab       { next-window scope="all"; }
+        Alt+Shift+Tab { previous-window scope="all"; }
+        Alt+grave       { next-window scope="all" filter="app-id"; }
+        Alt+Shift+grave { previous-window scope="all" filter="app-id"; }
     }
 }
 
@@ -57,7 +57,6 @@ cursor {
 
 input {
 
-    disable-power-key-handling
 
     keyboard {
         xkb {
@@ -114,6 +113,7 @@ layout {
     preset-column-widths {
         proportion 0.33333
         proportion 0.5
+        proportion 0.66667
         proportion 1.0
     }
 
@@ -178,7 +178,6 @@ spawn-at-startup "sh" "-c" "dbus-update-activation-environment --systemd WAYLAND
 // Supervised by systemd user units in ~/.config/systemd/user:
 // mako, eww, swayidle and wl-paste/cliphist.
 spawn-at-startup "sh" "-c" "exec \"${XDG_CONFIG_HOME:-$HOME/.config}/niri/scripts/swaybg_helper.sh\""
-spawn-at-startup "sh" "-c" "exec swayosd-server --style \"${XDG_CONFIG_HOME:-$HOME/.config}/swayosd/style.css\" --top-margin 0.85"
 spawn-at-startup "udiskie" "--no-tray"
 
 // Battery status is provided by Eww.
@@ -192,54 +191,59 @@ xwayland-satellite {
 
 // ── Animations ─────────────────────────────────────────────────────────────
 animations {
-    // Keep motion quick at the laptop's 60 Hz refresh rate.
-    slowdown 1.05
+    // Controlled, non-bouncy motion for the 60 Hz laptop panel.
+    slowdown 1.0
     workspace-switch {
-        spring damping-ratio=0.88 stiffness=700 epsilon=0.001
+        spring damping-ratio=1.0 stiffness=500 epsilon=0.001
     }
-    // Closing mirrors the opening curve in reverse.
+    // Both opening and closing settle gently instead of ending abruptly.
     window-open {
-        duration-ms 190
+        duration-ms 220
         curve "cubic-bezier" 0.2 0.8 0.2 1.0
     }
     window-close {
-        duration-ms 190
-        curve "cubic-bezier" 0.8 0.0 0.8 0.2
+        duration-ms 220
+        curve "cubic-bezier" 0.2 0.8 0.2 1.0
     }
     // Related view, window, and resize motions share one spring so they stay in sync.
     window-movement {
-        spring damping-ratio=0.90 stiffness=650 epsilon=0.001
+        spring damping-ratio=1.0 stiffness=500 epsilon=0.001
     }
     horizontal-view-movement {
-        spring damping-ratio=0.90 stiffness=650 epsilon=0.001
+        spring damping-ratio=1.0 stiffness=500 epsilon=0.001
     }
     window-resize {
-        spring damping-ratio=0.90 stiffness=650 epsilon=0.001
+        spring damping-ratio=1.0 stiffness=500 epsilon=0.001
     }
     config-notification-open-close {
-        spring damping-ratio=0.85 stiffness=850 epsilon=0.001
+        spring damping-ratio=1.0 stiffness=500 epsilon=0.001
     }
     exit-confirmation-open-close {
-        spring damping-ratio=0.85 stiffness=650 epsilon=0.001
+        spring damping-ratio=1.0 stiffness=500 epsilon=0.001
     }
     screenshot-ui-open {
         duration-ms 160
         curve "ease-out-quad"
     }
     overview-open-close {
-        spring damping-ratio=0.90 stiffness=650 epsilon=0.001
+        spring damping-ratio=1.0 stiffness=500 epsilon=0.001
     }
     recent-windows-close {
-        spring damping-ratio=0.90 stiffness=700 epsilon=0.001
+        spring damping-ratio=1.0 stiffness=500 epsilon=0.001
     }
 }
 // ── Window rules ───────────────────────────────────────────────────────────
 
-// Fade the whole unfocused Ghostty window, including tmux-painted cells.
+// Separate floating windows without changing tiled geometry.
 window-rule {
-    match app-id="com.mitchellh.ghostty" is-active=false
-    draw-border-with-background false
-    opacity 0.93
+    match is-floating=true
+    shadow {
+        on
+        softness 18
+        spread 2
+        offset x=0 y=4
+        color "#00000060"
+    }
 }
 
 // Keep regular terminal columns predictable when another tiled app opens.
@@ -297,34 +301,40 @@ layer-rule {
 // ── Keybindings ────────────────────────────────────────────────────────────
 
 binds {
-    // Modifier policy: Alt = general application/system actions; Mod (Super) = window/workspace/layout actions.
+    // Mod (Super) handles window/layout actions and conflict-free application shortcuts.
 
-    // Always request a new window from the running Ghostty instance. Fall back
-    // to starting Ghostty when no instance owns its D-Bus name yet.
-    Alt+Return repeat=false hotkey-overlay-title="New Terminal" { spawn-sh "ghostty +new-window >/dev/null 2>&1 || exec ghostty"; }
-    Alt+T repeat=false hotkey-overlay-title="New Terminal" { spawn-sh "ghostty +new-window >/dev/null 2>&1 || exec ghostty"; }
+    // Start a separate Ghostty process so an older running instance cannot
+    // reuse its previously loaded terminal command.
+    Alt+Return repeat=false hotkey-overlay-title="New Terminal" { spawn "ghostty" "--gtk-single-instance=false"; }
+    Alt+T repeat=false hotkey-overlay-title="New Terminal" { spawn "ghostty" "--gtk-single-instance=false"; }
     // A valid reverse-DNS class gives the floating terminal its own Ghostty
     // instance and Wayland app-id, independent from regular terminal windows.
-    Alt+Shift+Return repeat=false hotkey-overlay-title="Toggle Floating Terminal" { spawn-sh "exec python3 \"${XDG_CONFIG_HOME:-$HOME/.config}/niri/scripts/niri_spawnjump.py\" 'ghostty --class=com.mishal.FloatingTerminal -e tmux new-session -A -s floating-terminal' com.mishal.FloatingTerminal --toggle-close"; }
+    Alt+Shift+Return repeat=false hotkey-overlay-title="Toggle Floating Terminal" { spawn-sh "exec python3 \"${XDG_CONFIG_HOME:-$HOME/.config}/niri/scripts/niri_spawnjump.py\" 'ghostty --class=com.mishal.FloatingTerminal --gtk-single-instance=false' com.mishal.FloatingTerminal --scratch terminal-scratchpad"; }
     Alt+Mod+T repeat=false hotkey-overlay-title="New Floating Terminal" { spawn "ghostty" "--class=com.mishal.FloatingTerminal" "--gtk-single-instance=false"; }
 
     // Launcher & utilities
     Alt+Space repeat=false hotkey-overlay-title="Run Application" { spawn "python3" "/home/mishal/.config/niri/scripts/niri_app_menu.py"; }
     Mod+V     repeat=false hotkey-overlay-title="Clipboard History" { spawn-sh "selected=$(cliphist list | fuzzel --dmenu); [ -n \"$selected\" ] && printf '%s\\n' \"$selected\" | cliphist decode | wl-copy"; }
-    Alt+L     hotkey-overlay-title="Lock Screen"      { spawn-sh "exec \"${XDG_CONFIG_HOME:-$HOME/.config}/swaylock/lock.sh\""; }
-    Alt+E     hotkey-overlay-title="File Manager"     { spawn-sh "exec python3 \"${XDG_CONFIG_HOME:-$HOME/.config}/niri/scripts/niri_spawnjump.py\" nautilus"; }
-    Alt+S hotkey-overlay-title="Toggle Orca" { spawn-sh "if ! command -v orca >/dev/null 2>&1; then notify-send 'Orca' 'Orca is not installed'; elif systemctl --user is-active --quiet niri-orca.service; then systemctl --user stop niri-orca.service; else systemctl --user start niri-orca.service; fi"; }
+    Mod+Alt+L repeat=false hotkey-overlay-title="Lock Screen"      { spawn-sh "exec \"${XDG_CONFIG_HOME:-$HOME/.config}/swaylock/lock.sh\""; }
+    Mod+E repeat=false hotkey-overlay-title="File Manager"     { spawn-sh "exec python3 \"${XDG_CONFIG_HOME:-$HOME/.config}/niri/scripts/niri_spawnjump.py\" nautilus"; }
 
     // Wallpaper cycle
-    Alt+B repeat=false hotkey-overlay-title="Next Wallpaper" { spawn-sh "exec \"${XDG_CONFIG_HOME:-$HOME/.config}/niri/scripts/swaybg_helper.sh\" --cycle -d"; }
+    Mod+B repeat=false hotkey-overlay-title="Next Wallpaper" { spawn-sh "exec \"${XDG_CONFIG_HOME:-$HOME/.config}/niri/scripts/swaybg_helper.sh\" --cycle -d"; }
+
+    XF86PowerOff repeat=false allow-when-locked=true { spawn-sh "exec \"${XDG_CONFIG_HOME:-$HOME/.config}/eww/scripts/suspend.sh\" power-key"; }
+
+    // Playback keys target the same active player as the bar.
+    XF86AudioPlay repeat=false { spawn-sh "exec \"${XDG_CONFIG_HOME:-$HOME/.config}/eww/scripts/music-toggle.sh\""; }
+    XF86AudioNext repeat=false { spawn "playerctl" "next"; }
+    XF86AudioPrev repeat=false { spawn "playerctl" "previous"; }
 
     // Media keys
-    XF86AudioRaiseVolume allow-when-locked=true { spawn "swayosd-client" "--output-volume" "raise" "--max-volume" "100"; }
-    XF86AudioLowerVolume allow-when-locked=true { spawn "swayosd-client" "--output-volume" "lower" "--max-volume" "100"; }
-    XF86AudioMute        allow-when-locked=true { spawn "swayosd-client" "--output-volume" "mute-toggle" "--max-volume" "100"; }
-    XF86AudioMicMute     allow-when-locked=true { spawn "swayosd-client" "--input-volume" "mute-toggle"; }
-    XF86MonBrightnessUp   allow-when-locked=true { spawn "swayosd-client" "--brightness" "raise"; }
-    XF86MonBrightnessDown allow-when-locked=true { spawn "swayosd-client" "--brightness" "lower"; }
+    XF86AudioRaiseVolume allow-when-locked=true { spawn "wpctl" "set-volume" "-l" "1.0" "@DEFAULT_AUDIO_SINK@" "5%+"; }
+    XF86AudioLowerVolume allow-when-locked=true { spawn "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "5%-"; }
+    XF86AudioMute        allow-when-locked=true { spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SINK@" "toggle"; }
+    XF86AudioMicMute     allow-when-locked=true { spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SOURCE@" "toggle"; }
+    XF86MonBrightnessUp   allow-when-locked=true { spawn-sh "exec \"${XDG_CONFIG_HOME:-$HOME/.config}/eww/scripts/brightness-adjust.sh\" up 5"; }
+    XF86MonBrightnessDown allow-when-locked=true { spawn-sh "exec \"${XDG_CONFIG_HOME:-$HOME/.config}/eww/scripts/brightness-adjust.sh\" down 5"; }
 
     Mod+O repeat=false hotkey-overlay-title="Toggle Overview" { toggle-overview; }
 
@@ -343,19 +353,19 @@ binds {
 
     // Ctrl means move: reorder tiled windows, or nudge floating windows by 40 px.
     Mod+Ctrl+Left  hotkey-overlay-title="Move/Nudge Left"  { spawn "sh" "-c" "exec \"${XDG_CONFIG_HOME:-$HOME/.config}/niri/scripts/niri_move_focused.sh\" left"; }
-    Mod+Ctrl+Down  hotkey-overlay-title="Move/Nudge Down"  { spawn "sh" "-c" "exec \"${XDG_CONFIG_HOME:-$HOME/.config}/niri/scripts/niri_move_focused.sh\" down"; }
-    Mod+Ctrl+Up    hotkey-overlay-title="Move/Nudge Up"    { spawn "sh" "-c" "exec \"${XDG_CONFIG_HOME:-$HOME/.config}/niri/scripts/niri_move_focused.sh\" up"; }
+    Mod+Ctrl+Down hotkey-overlay-title="Move Window to Workspace Down" { move-window-to-workspace-down; }
+    Mod+Ctrl+Up hotkey-overlay-title="Move Window to Workspace Up" { move-window-to-workspace-up; }
     Mod+Ctrl+Right hotkey-overlay-title="Move/Nudge Right" { spawn "sh" "-c" "exec \"${XDG_CONFIG_HOME:-$HOME/.config}/niri/scripts/niri_move_focused.sh\" right"; }
     Mod+Ctrl+H hotkey-overlay-title=null { spawn "sh" "-c" "exec \"${XDG_CONFIG_HOME:-$HOME/.config}/niri/scripts/niri_move_focused.sh\" left"; }
     Mod+Ctrl+J hotkey-overlay-title=null { spawn "sh" "-c" "exec \"${XDG_CONFIG_HOME:-$HOME/.config}/niri/scripts/niri_move_focused.sh\" down"; }
     Mod+Ctrl+K hotkey-overlay-title=null { spawn "sh" "-c" "exec \"${XDG_CONFIG_HOME:-$HOME/.config}/niri/scripts/niri_move_focused.sh\" up"; }
     Mod+Ctrl+L hotkey-overlay-title=null { spawn "sh" "-c" "exec \"${XDG_CONFIG_HOME:-$HOME/.config}/niri/scripts/niri_move_focused.sh\" right"; }
 
-    // Shift means cross-monitor focus; Ctrl+Shift moves the focused column.
-    Mod+Shift+Left  hotkey-overlay-title="Focus Monitor Left"  { focus-monitor-left; }
-    Mod+Shift+Down  hotkey-overlay-title="Focus Monitor Down"  { focus-monitor-down; }
-    Mod+Shift+Up    hotkey-overlay-title="Focus Monitor Up"    { focus-monitor-up; }
-    Mod+Shift+Right hotkey-overlay-title="Focus Monitor Right" { focus-monitor-right; }
+    // Alt+arrows focuses monitors; Ctrl+Shift moves the focused column.
+    Mod+Alt+Left  hotkey-overlay-title="Focus Monitor Left"  { focus-monitor-left; }
+    Mod+Alt+Down  hotkey-overlay-title="Focus Monitor Down"  { focus-monitor-down; }
+    Mod+Alt+Up    hotkey-overlay-title="Focus Monitor Up"    { focus-monitor-up; }
+    Mod+Alt+Right hotkey-overlay-title="Focus Monitor Right" { focus-monitor-right; }
     Mod+Shift+H hotkey-overlay-title=null { focus-monitor-left; }
     Mod+Shift+J hotkey-overlay-title=null { focus-monitor-down; }
     Mod+Shift+K hotkey-overlay-title=null { focus-monitor-up; }
@@ -448,6 +458,12 @@ binds {
     Mod+Ctrl+C { center-visible-columns; }
     Mod+Shift+C hotkey-overlay-title="Center Window" { center-window; }
 
+    // Directional resizing: Shift+arrows.
+    Mod+Shift+Left  { set-window-width "-5%"; }
+    Mod+Shift+Right { set-window-width "+5%"; }
+    Mod+Shift+Up    { set-window-height "-5%"; }
+    Mod+Shift+Down  { set-window-height "+5%"; }
+
     // Native resizing works for both tiled and floating windows.
     Mod+Minus       hotkey-overlay-title="Decrease Width"  { set-window-width "-10%"; }
     Mod+Equal       hotkey-overlay-title="Increase Width"  { set-window-width "+10%"; }
@@ -496,3 +512,6 @@ binds {
     Mod+Alt+Ctrl+Left    { move-window-to-monitor-left; }
     Mod+Alt+Ctrl+Right   { move-window-to-monitor-right; }
 }
+
+// Hidden terminal is parked here while its shell keeps running.
+workspace "terminal-scratchpad"

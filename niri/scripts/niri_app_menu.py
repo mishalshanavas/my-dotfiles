@@ -67,9 +67,10 @@ def main():
         history = {}
     apps = sorted((a for a in Gio.AppInfo.get_all() if a.should_show()),
                   key=lambda a: (-history.get(a.get_id(), 0), a.get_display_name().casefold(), a.get_id()))
-    result = subprocess.run(["fuzzel", "--dmenu", "--index", "--match-mode=fzf", "--width=40",
-                             "--override=key-bindings.execute-input=none",
-                             "--override=key-bindings.custom-1=Shift+Return Shift+KP_Enter"],
+    # The Fuzzel package in openSUSE Tumbleweed does not support the newer
+    # --override key-binding syntax used by this dotfile.  Keep the portable
+    # dmenu invocation so Alt+Space works across both versions.
+    result = subprocess.run(["fuzzel", "--dmenu", "--index", "--match-mode=fzf", "--width=40"],
                             input="\n".join(rows(apps, windows)) + "\n", text=True, capture_output=True)
     if result.returncode not in (0, 10) or not result.stdout.strip():
         return 0

@@ -24,11 +24,15 @@ python3 - <<'PY' || report_failure "Python syntax"
 import ast
 from pathlib import Path
 
-for path in Path("niri/scripts").glob("*.py"):
+for path in (p for folder in ("niri/scripts", "eww/scripts", "swaylock") for p in Path(folder).glob("*.py")):
     ast.parse(path.read_text(), filename=str(path))
 PY
 
-python3 -m unittest discover -s niri/scripts -p 'test_*.py' || report_failure "Python tests"
+if compgen -G 'niri/scripts/test_*.py' >/dev/null; then
+    python3 -m unittest discover -s niri/scripts -p 'test_*.py' || report_failure "Python tests"
+else
+    printf 'SKIP: no Python tests are present\n'
+fi
 
 if command -v shellcheck >/dev/null 2>&1; then
     shellcheck "${shell_files[@]}" || report_failure "ShellCheck"
@@ -76,10 +80,10 @@ for name in ("networkmanager-dmenu/config.ini",):
         parser.read_file(stream)
 PY
 
-if command -v eww >/dev/null 2>&1 && eww ping >/dev/null 2>&1; then
+if [[ "${1:-}" == "--reload" ]] && command -v eww >/dev/null 2>&1 && eww ping >/dev/null 2>&1; then
     eww -c eww reload || report_failure "Eww config"
 else
-    printf 'SKIP: Eww daemon is not running\n'
+    printf 'SKIP: live Eww reload (use --reload explicitly)\n'
 fi
 
 if (( status != 0 )); then

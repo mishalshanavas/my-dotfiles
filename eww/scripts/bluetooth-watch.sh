@@ -50,7 +50,7 @@ render() {
         auto_switch_sink "$mac"
     else
         rm -f "$AUDIO_SWITCHED_FILE"
-        printf '\n'
+        printf '%s Ready\n' $'\ue1a8'
     fi
 }
 

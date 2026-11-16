@@ -16,11 +16,12 @@ case "${1:-run}" in
         exit 0
         ;;
     maybe-sleep)
-        caffeine_active || exec systemctl suspend-then-hibernate
+        caffeine_active || exec "$config_dir/eww/scripts/suspend.sh"
         exit 0
         ;;
     lock-before-sleep)
-        "$lock_cmd" && exec niri msg action power-off-monitors
+        "$lock_cmd" || { notify-send "Screen lock failed" "Sleep was requested externally; unlock protection could not be confirmed"; exit 1; }
+        exec niri msg action power-off-monitors
         exit 0
         ;;
     run)
@@ -37,4 +38,5 @@ exec swayidle -w \
     timeout 1800 "$0 maybe-sleep" \
     resume 'niri msg action power-on-monitors' \
     before-sleep "$0 lock-before-sleep" \
+    after-resume 'niri msg action power-on-monitors' \
     lock "$lock_cmd"

@@ -6,6 +6,8 @@ find_battery() {
     upower -e 2>/dev/null | awk '/battery/ {print; exit}'
 }
 
+critical_notified=false
+
 render() {
     local info state_raw pct status icon
 
@@ -30,6 +32,15 @@ render() {
     elif [ -n "$pct" ] && [ "$pct" -ge 50 ]; then icon=$'\uf09f'
     elif [ -n "$pct" ] && [ "$pct" -ge 20 ]; then icon=$'\uf09e'
     else icon=$'\uf09c'
+    fi
+
+    if [[ "$pct" =~ ^[0-9]+$ ]] && [ "$pct" -le 10 ] && [ "$status" = discharging ]; then
+        if [ "$critical_notified" = false ]; then
+            notify-send -u critical "Battery low" "${pct}% remaining. Connect the charger." 2>/dev/null || true
+            critical_notified=true
+        fi
+    else
+        critical_notified=false
     fi
 
     if [ -n "$pct" ]; then

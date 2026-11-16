@@ -67,11 +67,10 @@ workspace; `--active-workspaces` explicitly means the visible workspace on
 every output. Launches are serialized per application and workspace to prevent
 rapid key repeats from exceeding an instance limit.
 
-The floating-terminal binding is a toggle backed by the persistent tmux session
-`floating-terminal`. When focused, the Ghostty window closes while tmux keeps
-the shell alive. Invoking the shortcut again reopens Ghostty and attaches the
-same session. If its window is already open elsewhere, the shortcut pulls and
-focuses it. No hidden or persistent scratchpad workspace is created.
+Terminal bindings start a fresh Ghostty process with the configured Zsh shell.
+The floating-terminal binding closes its window when focused and starts a new
+one on the next invocation. If its window is already open elsewhere, the
+shortcut pulls and focuses it. No persistent scratchpad workspace is created.
 
 The compositor key grammar is intentional: `Alt` launches applications and
 system tools, while `Mod` controls windows and workspaces. `Mod+direction`

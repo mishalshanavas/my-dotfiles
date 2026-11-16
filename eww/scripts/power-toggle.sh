@@ -1,68 +1,27 @@
 #!/usr/bin/env bash
-
-set -u
-
-runtime_dir=${XDG_RUNTIME_DIR:-}
-if [ -z "$runtime_dir" ] || [ ! -d "$runtime_dir" ]; then
-    printf 'power-toggle: XDG_RUNTIME_DIR is not set to a directory\n' >&2
-    exit 1
-fi
-
-pid_file="$runtime_dir/power-block.pid"
-lock_file="$runtime_dir/power-block.lock"
-exec 9>"$lock_file"
-flock 9
-
-inhibitor_running() {
-    local pid
-    [ -r "$pid_file" ] || return 1
-    pid=$(<"$pid_file")
-    [[ "$pid" =~ ^[0-9]+$ ]] || return 1
-    kill -0 "$pid" 2>/dev/null || return 1
-    tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null | grep -Fq 'handle-power-key'
-}
-
-start_inhibitor() {
-    systemd-inhibit --what=handle-power-key --who=eww --why='power key disabled' --mode=block sleep infinity \
-        </dev/null >/dev/null 2>&1 9>&- &
-    printf '%s\n' "$!" >"$pid_file"
-    sleep 0.1
-    if ! inhibitor_running; then
-        rm -f "$pid_file"
-        printf 'power-toggle: failed to start systemd-inhibit\n' >&2
-        return 1
-    fi
-}
-
+set -euo pipefail
+runtime=${XDG_RUNTIME_DIR:?}
+exec 9>"$runtime/power-block.lock"
+flock -w 3 9 || exit 1
+wanted="$runtime/anti-jual.enabled"
 case "${1:-}" in
-    status)
-        if inhibitor_running; then
-            printf 'off\n'
-        else
-            rm -f "$pid_file"
-            printf 'on\n'
-        fi
-        ;;
-    toggle)
-        if inhibitor_running; then
-            pid=$(<"$pid_file")
-            kill "$pid" 2>/dev/null || true
-            rm -f "$pid_file"
-            state=on
-        else
-            rm -f "$pid_file"
-            start_inhibitor || exit 1
-            state=off
-        fi
-        # Eww's existing five-second poll refreshes the icon. Calling eww
-        # update from this click handler can block until the handler times out.
-        notification_state=off
-        [ "$state" = off ] && notification_state=on
-        notify-send "Anti Jual Mode" "$notification_state" >/dev/null 2>&1 || true
-        printf '%s\n' "$state"
-        ;;
-    *)
-        printf 'Usage: power-toggle {status|toggle}\n' >&2
-        exit 2
-        ;;
+ status)
+  if [[ -e "$wanted" ]]; then echo off; else
+   state=$(systemctl --user show anti-jual.service -p ActiveState --value) || exit 1
+   case "$state" in inactive|failed) echo on;; active|activating|deactivating) echo off;; *) exit 1;; esac
+  fi;;
+ toggle)
+  if [[ -e "$wanted" ]]; then
+   systemctl --user stop anti-jual.service
+   rm -f "$wanted"
+   notify-send 'Anti Jual Mode' 'Off — power button suspends' || true
+  else
+   touch "$wanted"
+   if ! systemctl --user start anti-jual.service; then
+    notify-send 'Anti Jual Mode' 'Power button blocked in Niri; system inhibitor failed' || true
+    exit 1
+   fi
+   notify-send 'Anti Jual Mode' 'On — physical power button disabled' || true
+  fi;;
+ *) echo 'Usage: power-toggle.sh {status|toggle}' >&2; exit 2;;
 esac
