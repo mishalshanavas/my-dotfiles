@@ -34,7 +34,7 @@ esac
 
 exec swayidle -w \
     timeout 300 "$0 maybe-lock" \
-    timeout 600 "$0 maybe-power-off-monitors" \
+    timeout 900 "$0 maybe-power-off-monitors" \
     timeout 1800 "$0 maybe-sleep" \
     resume 'niri msg action power-on-monitors' \
     before-sleep "$0 lock-before-sleep" \

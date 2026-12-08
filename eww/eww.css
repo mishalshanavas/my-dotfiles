@@ -55,6 +55,11 @@ button label,
     font-weight: 400;
 }
 
+.music-icon {
+    font-family: "Material Symbols Rounded", sans-serif;
+    font-size: 14px;
+}
+
 .clock {
     font-family: "MonoLisa", sans-serif;
     font-size: 11px;
@@ -159,12 +164,12 @@ button.power:active {
 tooltip {
     background: #151517;
     border: 1px solid #2a2a2c;
-    border-radius: 4px;
-    padding: 6px 8px;
+    border-radius: 6px;
+    padding: 4px 7px;
 }
 
 tooltip * {
-    font-family: "JetBrainsMono Nerd Font Mono", monospace;
+    font-family: "Inter", "Material Symbols Rounded", "Symbols Nerd Font", sans-serif;
     font-size: 11px;
     font-weight: 400;
     color: #f5f5f7;
@@ -179,7 +184,3 @@ button {
 button label {
     transition: color 250ms ease-out;
 }
-
-/* Compact, quiet tooltips and control popover. */
-tooltip { border-radius: 6px; padding: 4px 7px; }
-tooltip * { font-family: "Inter", sans-serif; font-size: 11px; }

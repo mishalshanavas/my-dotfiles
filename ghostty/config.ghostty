@@ -57,6 +57,8 @@ focus-follows-mouse = false
 unfocused-split-opacity = 1.0
 
 # Behavior
+# Avoid Linux counting idle io_uring terminal waits as storage I/O pressure.
+async-backend = epoll
 confirm-close-surface = true
 quit-after-last-window-closed = true
 link-url = true

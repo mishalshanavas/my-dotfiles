@@ -5,6 +5,7 @@ After=niri.service
 [Service]
 Type=notify
 ExecStart=%h/.config/swaylock/lock-supervisor.py
+ExecStopPost=-/usr/bin/bash %h/.config/eww/scripts/restore-bar.sh
 TimeoutStartSec=6s
 TimeoutStopSec=3s
 NoNewPrivileges=false

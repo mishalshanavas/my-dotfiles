@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 # Eww deflisten — MPRIS music via dbus
-# Output: "icon title - artist" or "" (empty = hidden)
+# Output: playback status and display title as JSON. An empty status hides the control.
+
+publish() {
+    jq -cn --arg status "$1" --arg title "$2" '{status: $status, title: $title}'
+}
 
 render() {
-    local status artist title icon
+    local status artist title
 
     # Prefer the actively playing MPRIS client; fall back to the first player.
     local player candidate
@@ -27,7 +31,7 @@ render() {
     done
 
     if [ -z "$player" ]; then
-        printf '\n'
+        publish "" ""
         return
     fi
 
@@ -38,6 +42,11 @@ render() {
         string:org.mpris.MediaPlayer2.Player string:PlaybackStatus 2>/dev/null \
         | grep -o 'Playing\|Paused\|Stopped' | head -1)
 
+    if [ -z "$status" ]; then
+        publish "" ""
+        return
+    fi
+
     # Get metadata
     local metadata
     metadata=$(dbus-send --session --dest="$player" --type=method_call \
@@ -47,34 +56,12 @@ render() {
 
     title=$(echo "$metadata" | awk '/xesam:title/{getline; sub(/.*string "/,""); sub(/".*/,""); print; exit}')
     # Artist is an array — get first string value after xesam:artist
-    artist=$(echo "$metadata" | awk '/xesam:artist/{found=1; next} found && /string "/{sub(/.*string "/,""); sub(/".*/,""); print; exit}')
+    artist=$(echo "$metadata" | awk '/xesam:artist/{found=1; next} found && /^[[:space:]]*]/{exit} found && /string "/{sub(/.*string "/,""); sub(/".*/,""); print; exit}')
 
-    [ -z "$title" ] && { printf '\n'; return; }
-
-    if [ "$status" = "Playing" ]; then
-        icon='Ⅱ'
-    elif [ "$status" = "Paused" ]; then
-        icon='▶'
-    else
-        icon='▶'
+    if [ -n "$title" ] && [ -n "$artist" ]; then
+        title="$title — $artist"
     fi
-
-    local max=30
-    if [ -n "$artist" ]; then
-        local line
-        line=$(printf '%s %s — %s' "$icon" "$title" "$artist")
-        if [ "${#line}" -gt "$max" ]; then
-            line="${line:0:$max}…"
-        fi
-        printf '%s\n' "$line"
-    else
-        local line
-        line=$(printf '%s %s' "$icon" "$title")
-        if [ "${#line}" -gt "$max" ]; then
-            line="${line:0:$max}…"
-        fi
-        printf '%s\n' "$line"
-    fi
+    publish "$status" "$title"
 }
 
 render

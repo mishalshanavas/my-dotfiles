@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Eww deflisten — network status via NetworkManager.
-export LC_ALL=C
+# Keep nmcli's state names in English without losing the Unicode icons.
+export LC_ALL=C.UTF-8
 
 render() {
     local state iface label eth connecting radio wifi_icon ethernet_icon

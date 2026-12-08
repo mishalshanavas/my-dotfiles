@@ -1,5 +1,5 @@
 ;; ── Eww Bar - Compact Minimal ────────────────────────────────
-;; Dependencies: nmcli, pactl, upower, bluetoothctl, fuzzel, niri
+;; Dependencies: nmcli, pactl, upower, bluetoothctl, fuzzel, niri, jq
 
 ;; ─── Clock ──────────────────────────────────────────────────
 
@@ -36,7 +36,7 @@
 
 ;; ─── Music (MPRIS) ──────────────────────────────────────────
 
-(deflisten music :initial ""
+(deflisten music :initial `{"status":"","title":""}`
   `$HOME/.config/eww/scripts/music.sh`)
 
 ;; ─── Caffeine ───────────────────────────────────────────────
@@ -71,18 +71,17 @@
       (label :text {clock_show_date ? formattime(EWW_TIME, "%a %d %b") : formattime(EWW_TIME, "%I:%M %p")}))))
 
 (defwidget music-widget []
-  (button :onclick "bash $HOME/.config/eww/scripts/music-toggle.sh"
+  (button :visible {music.status != ""}
+          :onclick "$HOME/.config/eww/scripts/music-toggle.sh"
           :class "music"
-          :tooltip "Now Playing"
+          :tooltip {music.title != "" ? music.title : (music.status == "Playing" ? "Pause" : "Play")}
           :width 24
     (box :space-evenly false :spacing 0
-      (label :text {matches(music, "^Ⅱ") ? "Ⅱ" : "▶"})
-      (revealer :reveal {matches(music, "^Ⅱ")}
+      (label :class "music-icon" :text {music.status == "Playing" ? "" : ""})
+      (revealer :reveal {music.status == "Playing" && music.title != ""}
                 :transition "slideright"
                 :duration "250ms"
-        (label :text {replace(music, "^[Ⅱ▶] *", "")}
-               :limit-width 22))))
-)
+        (label :text {music.title} :limit-width 22)))))
 
 (defwidget caffeine-widget []
     (eventbox :onhover "eww update caffeine_hover=true" :onhoverlost "eww update caffeine_hover=false"

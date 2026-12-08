@@ -1,7 +1,7 @@
 [Unit]
 Description=Mirror the Niri laptop panel to the HDMI projector
-After=graphical-session.target
-PartOf=graphical-session.target
+After=niri.service
+PartOf=niri.service
 ConditionFileIsExecutable=/usr/bin/niri
 ConditionFileIsExecutable=/usr/bin/jq
 ConditionFileIsExecutable=/usr/bin/wl-mirror
@@ -16,4 +16,4 @@ RestartSec=2
 NoNewPrivileges=true
 
 [Install]
-WantedBy=graphical-session.target
+WantedBy=niri.service

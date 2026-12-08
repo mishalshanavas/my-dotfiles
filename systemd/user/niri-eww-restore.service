@@ -1,0 +1,8 @@
+[Unit]
+Description=Restore the Eww bar if Niri loses its surface
+Requisite=niri-eww.service
+After=niri-eww.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash %h/.config/eww/scripts/restore-bar.sh
